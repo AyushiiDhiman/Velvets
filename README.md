@@ -1,113 +1,139 @@
 # Velvets 🎵📚
-https://velvets-ten.vercel.app 
 
-A full-stack mood-based music and book recommendation application built with the MERN stack. Discover songs and books that match your emotional vibe.
+A full-stack, mood-based music and book discovery app built with the MERN stack. Pick how you feel, and Velvets serves songs and books that match.
+
+**Live demo:** https://velvets-ten.vercel.app
+
+<!-- ADD SCREENSHOTS HERE (2-3 images: mood select, playlist/player, library). Example:
+![Mood select](./screenshots/mood-select.png)
+-->
+
+---
 
 ## Features
 
-🎵 **Music Module**
-- 6 mood-based playlists (Happy, Sad, Cherished, Broken, Focused, Motivation)
-- Real YouTube music playback (full songs)
-- Bollywood + Hollywood mixed catalog
-- AI-powered personalized picks based on your preferences
-- Like, save, and create custom playlists
+### Music
+- 6 mood-based playlists: Happy, Sad, Cherished, Broken, Focused, Motivation
+- Full-song playback through YouTube
+- Mixed Bollywood and Hollywood catalog
+- Like and save songs, and create custom playlists
+- Personalized picks based on your likes and saves
 
-📚 **Books Module**
-- 4 book categories (Self-Help, Sci-Fi, Thriller, Bestsellers)
-- 60+ carefully curated books with ratings
-- Goodreads integration for deeper reading
-- Save and like functionality
-- Personalized recommendations
+### Books
+- 4 categories: Self-Help, Sci-Fi, Thriller, Bestsellers
+- 60+ hand-curated books with ratings
+- Goodreads links for deeper reading
+- Like and save books, with recommendations based on your activity
 
-🔐 **Authentication & User Management**
-- JWT-based authentication
-- Secure password encryption (bcryptjs)
-- User profiles with saved preferences
-- Persistent data storage
+### Accounts
+- Sign up and log in with JWT authentication
+- Passwords hashed with bcrypt (bcryptjs)
+- Saved libraries, likes and playlists stored per user
+
+---
 
 ## Tech Stack
 
-**Frontend:** React.js, Axios, React Router, React Toastify
-**Backend:** Node.js, Express.js, MongoDB, JWT
-**Database:** MongoDB Atlas
-**External APIs:** YouTube Search API, Spotify API concepts
-**Styling:** CSS3 with responsive design
+| Layer | Technologies |
+|---|---|
+| Frontend | React.js, React Router, Axios, React Toastify, CSS3 |
+| Backend | Node.js, Express.js |
+| Database | MongoDB (MongoDB Atlas) |
+| Auth | JSON Web Tokens, bcryptjs |
+| External API | YouTube Search API |
+| Deployment | Vercel |
+
+---
 
 ## Project Structure
+
+```
 velvets/
+├── frontend/                # React application
+│   └── src/
+│       ├── pages/           # MoodSelect, Playlist, Library, BookSelect, BookPlaylist
+│       ├── components/      # SongCard, BookCard, PlayerModal, Navbar
+│       └── context/         # Authentication context
+└── backend/                 # Express server
+    ├── routes/              # Auth, Songs, Books, Playlists
+    ├── models/              # User, Book schemas
+    └── middleware/          # JWT authentication
+```
 
-├── frontend/           # React application
+---
 
-│   ├── src/
+## How It Works
 
-│   │   ├── pages/     # MoodSelect, Playlist, Library, BookSelect, BookPlaylist
+- **Mood to content:** the mood you choose maps to a curated playlist (songs) or category (books).
+- **Recommendations:** likes and saves are stored on your user profile and used to personalize the picks you see.
+- **Auth flow:** on login the server issues a JWT; a middleware verifies it on protected routes, and an auth context on the frontend keeps the session.
+- **Playback:** songs are matched to YouTube videos and played in an in-app player modal.
 
-│   │   ├── components/ # SongCard, BookCard, PlayerModal, Navbar
+<!-- OPTIONAL BUT STRONG: add 2-3 bullets under "Design Decisions" about real choices you made
+(for example, how recommendations are scored, or how you handled a YouTube API limit). -->
 
-│   │   └── context/   # Authentication context
-
-├── backend/           # Express server
-
-│   ├── routes/        # Auth, Songs, Books, Playlists
-
-│   ├── models/        # User schema, Book schema
-
-│   └── middleware/    # JWT authentication
+---
 
 ## Getting Started
 
 ### Prerequisites
-- Node.js (v14+)
-- MongoDB Atlas account
-- YouTube & Spotify API keys (optional for enhanced features)
+- Node.js v14 or later
+- A MongoDB Atlas account (or a local MongoDB instance)
+- A YouTube Data API key
 
 ### Installation
 
 ```bash
-# Clone repository
-git clone https://github.com/YOUR_USERNAME/velvets.git
+# 1. Clone the repository
+git clone https://github.com/<your-username>/velvets.git
 cd velvets
 
-# Backend setup
+# 2. Backend
 cd backend
 npm install
-# Create .env file with MongoDB URI and JWT secret
-npm run dev
+```
 
-# Frontend setup (in new terminal)
+Create `backend/.env`:
+
+```env
+MONGO_URI=your_mongodb_connection_string
+JWT_SECRET=your_long_random_secret
+YOUTUBE_API_KEY=your_youtube_api_key
+```
+
+```bash
+npm run dev
+```
+
+```bash
+# 3. Frontend (in a new terminal)
 cd frontend
 npm install
 npm start
 ```
 
-## Key Features Explained
+The frontend runs on `http://localhost:3000`. Check your backend port and make sure the frontend's API base URL points to it.
 
-- **Mood-Based Discovery:** Select your current mood and get instantly curated content
-- **AI Personalization:** Recommendations learn from your likes and saves
-- **Dual Content:** Music for immediate emotional resonance + Books for deeper exploration
-- **Beautiful UI:** Premium aesthetic with pink/rose-gold color scheme
+---
 
-## Learning Outcomes
+## Roadmap
 
-- Full-stack MERN development
-- JWT authentication & security
-- External API integration
-- Database design & MongoDB
-- Responsive UI/UX design
-- State management & React hooks
-- REST API design principles
+- [ ] Smarter recommendation scoring
+- [ ] Collaborative playlists and social sharing
+- [ ] Android app
 
-## Future Enhancements
+---
 
-- Deploy on Vercel + Railway
-- Android app version
-- Advanced ML recommendations
-- Social sharing features
-- User playlists collaboration
+## Author
+
+**Ayushi Dhiman**
+[LinkedIn](https://linkedin.com/in/<your-handle>) · [GitHub](https://github.com/<your-username>)
+
+---
 
 ## License
 
-MIT License - feel free to use this project as a reference
+Released under the MIT License.
 
 ---
 
