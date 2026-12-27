@@ -1,103 +1,59 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import axios from 'axios';
-import { toast } from 'react-toastify';
+import { getBooks, getGenres } from '../api/books';
 import BookCard from '../components/BookCard';
 import BookDetails from '../components/BookDetails';
-import './BookPlaylist.css';
+import Icon from '../components/Icons';
+import './Playlist.css';
 
-const categoryMeta = {
-  'self-help':       { emoji: '📚', gradient: 'linear-gradient(135deg, #FFD6A5, #FFAAA5)', label: 'Self-Help' },
-  'science-fiction': { emoji: '🚀', gradient: 'linear-gradient(135deg, #C9D6FF, #A8C0FF)', label: 'Sci-Fi' },
-  'thriller':        { emoji: '🔪', gradient: 'linear-gradient(135deg, #C9D6FF, #A8C0FF)', label: 'Thriller' },
-  'bestseller':      { emoji: '⭐', gradient: 'linear-gradient(135deg, #B5EAD7, #85D6B8)', label: 'Bestsellers' },
-};
 const BookPlaylist = () => {
   const { category } = useParams();
   const navigate = useNavigate();
-  const meta = categoryMeta[category] || categoryMeta['self-help'];
-
   const [books, setBooks] = useState([]);
-  const [likedBooks, setLikedBooks] = useState([]);
-  const [savedBooks, setSavedBooks] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [showDetails, setShowDetails] = useState(false);
-  const [selectedBook, setSelectedBook] = useState(null);
+  const [meta, setMeta] = useState(null);
+  const [status, setStatus] = useState('loading');
+  const [selected, setSelected] = useState(null);
 
   useEffect(() => {
-    const fetchBooks = async () => {
-      setLoading(true);
-
-      try {
-        const booksRes = await axios.get(`/api/books/category/${category}`);
-        setBooks(booksRes.data);
-      } catch (err) {
-        toast.error('Could not load books');
-      }
-
-      try {
-        const userRes = await axios.get('/api/playlists');
-        setLikedBooks(userRes.data.likedBooks || []);
-        setSavedBooks(userRes.data.savedBooks || []);
-      } catch (err) {
-        // don't block the books grid just because this failed
-        console.error('Could not load liked/saved books:', err.response?.data || err.message);
-      }
-
-      setLoading(false);
-    };
-    fetchBooks();
+    let live = true;
+    setStatus('loading');
+    Promise.all([getBooks(category), getGenres()])
+      .then(([b, g]) => {
+        if (!live) return;
+        setBooks(b); setMeta(g.find(x => x.key === category) || null); setStatus('ok');
+      })
+      .catch((e) => live && setStatus(e.response?.status === 404 ? 'missing' : 'error'));
+    return () => { live = false; };
   }, [category]);
 
-  const handleShowDetails = (book) => {
-    setSelectedBook(book);
-    setShowDetails(true);
-  };
+  useEffect(() => {
+    if (!meta) return undefined;
+    document.documentElement.style.setProperty('--orb', meta.color);
+    return () => document.documentElement.style.removeProperty('--orb');
+  }, [meta]);
+
+  if (status === 'missing') { navigate('/books', { replace: true }); return null; }
+  const color = meta?.color || '#e6b980';
 
   return (
-    <div className="book-playlist-page">
-      {/* Hero Banner */}
-      <div className="book-hero-banner" style={{ background: meta.gradient }}>
-        <button className="back-btn-book" onClick={() => navigate('/books')}>← Back</button>
-        <div className="book-hero-content">
-          <span className="book-hero-emoji">{meta.emoji}</span>
-          <h1>{meta.label} Books</h1>
-          <p>{books.length} books to dive into</p>
-        </div>
-      </div>
-
-      {/* Books Grid */}
-      {loading ? (
-        <div className="book-loading">
-          <div className="loading-dots">
-            <span /><span /><span />
-          </div>
-          <p>Finding great reads for you...</p>
-        </div>
-      ) : (
-        <div className="books-section">
-          <div className="books-grid">
-            {books.map(book => (
-              <BookCard
-                key={book.id}
-                book={book}
-                likedBooks={likedBooks}
-                savedBooks={savedBooks}
-                onLike={setLikedBooks}
-                onSave={setSavedBooks}
-                onShowDetails={handleShowDetails}
-              />
-            ))}
+    <div className="page-wide">
+      <header className="pl-hero" style={{ '--mood': color }}>
+        <button className="btn btn-ghost" onClick={() => navigate('/books')}><Icon name="back" size={16} /> Books</button>
+        <div className="pl-hero-body">
+          <span className="pl-emoji">{meta?.emoji || '📚'}</span>
+          <div>
+            <p className="eyebrow">{meta?.desc || 'Loading…'}</p>
+            <h1>{meta?.label || 'Books'}</h1>
+            <p className="pl-count">{status === 'ok' ? `${books.length} books` : 'Finding great reads…'}</p>
           </div>
         </div>
-      )}
-
-      {showDetails && selectedBook && (
-        <BookDetails
-          book={selectedBook}
-          onClose={() => { setShowDetails(false); setSelectedBook(null); }}
-        />
-      )}
+      </header>
+      <section className="page">
+        {status === 'loading' && <div className="books-grid">{Array.from({ length: 10 }, (_, i) => <div key={i} className="skeleton" style={{ aspectRatio: '2/3.4', borderRadius: 18 }} />)}</div>}
+        {status === 'error' && <div className="empty"><h3>Couldn’t load books</h3><p>The server may be waking up. Refresh in a few seconds.</p></div>}
+        {status === 'ok' && <div className="books-grid">{books.map(b => <BookCard key={b.id} book={b} onShowDetails={setSelected} />)}</div>}
+      </section>
+      {selected && <BookDetails book={selected} onClose={() => setSelected(null)} />}
     </div>
   );
 };

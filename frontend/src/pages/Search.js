@@ -1,79 +1,56 @@
-﻿import React, { useState } from 'react';
-import axios from 'axios';
-import { toast } from 'react-toastify';
-import SongCard from '../components/SongCard';
-import './Search.css';
+import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { searchSongs } from '../api/songs';
+import SongGrid, { SongSkeletons } from '../components/SongGrid';
+import Icon from '../components/Icons';
+import './Playlist.css';
+
+const SUGGESTIONS = ['Arijit Singh', 'Taylor Swift', 'lofi beats', 'Diljit Dosanjh', 'A R Rahman'];
 
 const Search = () => {
-  const [query, setQuery] = useState('');
+  const [params, setParams] = useSearchParams();
+  const q = params.get('q') || '';
+  const [input, setInput] = useState(q);
   const [songs, setSongs] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [searched, setSearched] = useState(false);
-  const [likedSongs, setLikedSongs] = useState([]);
-  const [savedSongs, setSavedSongs] = useState([]);
+  const [status, setStatus] = useState(q ? 'loading' : 'idle'); // idle | loading | ok | error
 
-  const handleSearch = async (e) => {
-    e.preventDefault();
-    if (!query.trim()) return;
-    setLoading(true);
-    setSearched(true);
-    try {
-      const { data } = await axios.get('/api/songs/search?q=' + encodeURIComponent(query));
-      setSongs(data);
-    } catch {
-      toast.error('Search failed, try again');
-    } finally {
-      setLoading(false);
-    }
+  useEffect(() => {
+    if (!q) { setStatus('idle'); setSongs([]); return undefined; }
+    let live = true;
+    setStatus('loading');
+    searchSongs(q, { limit: 18 })
+      .then((d) => { if (live) { setSongs(d); setStatus('ok'); } })
+      .catch(() => live && setStatus('error'));
+    return () => { live = false; };
+  }, [q]);
+
+  const run = (value) => {
+    const v = value.trim();
+    if (v) setParams({ q: v });
   };
 
   return (
-    <div className="search-page">
-      <div className="search-hero">
-        <h1>🔍 Find Your Song</h1>
-        <p>Search any song, artist or vibe</p>
-        <form className="search-form" onSubmit={handleSearch}>
-          <input
-            className="search-input"
-            type="text"
-            placeholder="e.g. Taylor Swift, Arijit Singh, Kesariya..."
-            value={query}
-            onChange={e => setQuery(e.target.value)}
-          />
-          <button className="search-btn btn-primary" type="submit">Search</button>
+    <div className="page">
+      <header className="hero left">
+        <p className="eyebrow">Search</p>
+        <h1>Find your <em>song</em></h1>
+        <form className="search-form" onSubmit={(e) => { e.preventDefault(); run(input); }} role="search">
+          <Icon name="search" className="search-icon" />
+          <input className="input search-input" value={input} onChange={e => setInput(e.target.value)}
+            placeholder="Song, artist or vibe…" aria-label="Search songs" />
+          <button className="btn btn-primary" type="submit" disabled={!input.trim()}>Search</button>
         </form>
-      </div>
-
-      {loading && (
-        <div className="playlist-loading">
-          <div className="loading-dots"><span /><span /><span /></div>
-          <p>Searching YouTube...</p>
+        <div className="chips">
+          {SUGGESTIONS.map(s => (
+            <button key={s} className="chip" onClick={() => { setInput(s); run(s); }}>{s}</button>
+          ))}
         </div>
-      )}
+      </header>
 
-      {!loading && searched && songs.length === 0 && (
-        <div className="search-empty">
-          <p>No results found. Try a different search!</p>
-        </div>
-      )}
-
-      {!loading && songs.length > 0 && (
-        <div className="songs-section">
-          <div className="songs-grid">
-            {songs.map(song => (
-              <SongCard
-                key={song.id}
-                song={song}
-                likedSongs={likedSongs}
-                savedSongs={savedSongs}
-                onLike={setLikedSongs}
-                onSave={setSavedSongs}
-                onAddToPlaylist={() => {}}
-              />
-            ))}
-          </div>
-        </div>
-      )}
+      {status === 'loading' && <SongSkeletons count={9} />}
+      {status === 'error' && <div className="empty"><h3>Search failed</h3><p>Please try again in a moment.</p></div>}
+      {status === 'ok' && !songs.length && <div className="empty"><h3>No results</h3><p>Try a different search.</p></div>}
+      {status === 'ok' && songs.length > 0 && <SongGrid songs={songs} />}
     </div>
   );
 };

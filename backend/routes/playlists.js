@@ -1,80 +1,49 @@
 const router = require('express').Router();
-const User = require('../models/User');
-const auth = require('../middleware/auth');
+const mongoose = require('mongoose');
+const Profile = require('../models/Profile');
+const profile = require('../middleware/profile');
+const { cleanSong } = require('./library');
 
-// Get user's playlists
-router.get('/', auth, async (req, res) => {
+router.use(profile);
+const validId = (id) => mongoose.isValidObjectId(id);
+
+router.post('/', async (req, res) => {
+  const name = String(req.body.name || '').trim().slice(0, 60);
+  if (!name) return res.status(400).json({ message: 'Give your playlist a name' });
+  const song = req.body.song ? cleanSong(req.body.song) : null;
   try {
-    const user = await User.findById(req.user.id).select('playlists likedSongs savedSongs');
-    res.json(user);
-  } catch (err) {
-    console.error('Get playlists error:', err.message || err);
-    res.status(500).json({ message: 'Server error' });
-  }
+    const p = await Profile.findById(req.user.id).select('playlists');
+    if (p.playlists.length >= 50) return res.status(400).json({ message: 'Playlist limit reached (50)' });
+    p.playlists.push({ name, mood: String(req.body.mood || '').slice(0, 30), songs: song ? [song] : [] });
+    await p.save();
+    res.status(201).json(p.playlists[p.playlists.length - 1]);
+  } catch (err) { console.error(err); res.status(500).json({ message: 'Could not create playlist' }); }
 });
 
-// Create playlist
-router.post('/create', auth, async (req, res) => {
-  try {
-    const { name, mood, songs } = req.body;
-    const user = await User.findById(req.user.id);
-    user.playlists.push({ name, mood, songs: songs || [] });
-    await user.save();
-    res.json(user.playlists);
-  } catch (err) {
-    console.error('Create playlist error:', err.message || err);
-    res.status(500).json({ message: 'Server error' });
-  }
+router.delete('/:id', async (req, res) => {
+  if (!validId(req.params.id)) return res.status(400).json({ message: 'Invalid id' });
+  await Profile.updateOne({ _id: req.user.id }, { $pull: { playlists: { _id: req.params.id } } });
+  res.json({ message: 'Deleted' });
 });
 
-// Add song to playlist
-router.post('/:playlistId/add-song', auth, async (req, res) => {
+router.post('/:id/songs', async (req, res) => {
+  const song = cleanSong(req.body.song);
+  if (!validId(req.params.id) || !song) return res.status(400).json({ message: 'Invalid request' });
   try {
-    const user = await User.findById(req.user.id);
-    const playlist = user.playlists.id(req.params.playlistId);
-    if (!playlist) return res.status(404).json({ message: 'Playlist not found' });
-    playlist.songs.push(req.body.song);
-    await user.save();
-    res.json(playlist);
-  } catch (err) {
-    console.error('Add song to playlist error:', err.message || err);
-    res.status(500).json({ message: 'Server error' });
-  }
+    const r = await Profile.updateOne(
+      { _id: req.user.id, playlists: { $elemMatch: { _id: req.params.id, 'songs.id': { $ne: song.id } } } },
+      { $push: { 'playlists.$.songs': song } }
+    );
+    if (r.matchedCount) return res.json({ added: true });
+    if (!(await Profile.exists({ _id: req.user.id, 'playlists._id': req.params.id }))) return res.status(404).json({ message: 'Playlist not found' });
+    res.json({ added: false, message: 'Already in this playlist' });
+  } catch (err) { console.error(err); res.status(500).json({ message: 'Could not add song' }); }
 });
 
-// Like song
-router.post('/like', auth, async (req, res) => {
-  try {
-    const { songId } = req.body;
-    const user = await User.findById(req.user.id);
-    const idx = user.likedSongs.indexOf(songId);
-    if (idx > -1) user.likedSongs.splice(idx, 1);
-    else user.likedSongs.push(songId);
-    await user.save();
-    res.json({ likedSongs: user.likedSongs });
-  } catch (err) {
-    console.error('Like song error:', err.message || err);
-    res.status(500).json({ message: 'Server error' });
-  }
-});
-
-// Save song
-router.post('/save', auth, async (req, res) => {
-  try {
-    const { song } = req.body;
-    const user = await User.findById(req.user.id);
-    const exists = user.savedSongs.find(s => s.id === song.id);
-    if (exists) {
-      user.savedSongs = user.savedSongs.filter(s => s.id !== song.id);
-    } else {
-      user.savedSongs.push(song);
-    }
-    await user.save();
-    res.json({ savedSongs: user.savedSongs });
-  } catch (err) {
-    console.error('Save song error:', err.message || err);
-    res.status(500).json({ message: 'Server error' });
-  }
+router.delete('/:id/songs/:songId', async (req, res) => {
+  if (!validId(req.params.id)) return res.status(400).json({ message: 'Invalid id' });
+  await Profile.updateOne({ _id: req.user.id, 'playlists._id': req.params.id }, { $pull: { 'playlists.$.songs': { id: req.params.songId } } });
+  res.json({ message: 'Removed' });
 });
 
 module.exports = router;

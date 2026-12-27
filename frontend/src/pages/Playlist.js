@@ -1,114 +1,105 @@
-import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import axios from 'axios';
-import { toast } from 'react-toastify';
-import SongCard from '../components/SongCard';
-import CreatePlaylistModal from '../components/CreatePlaylistModal';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { useParams, useNavigate, Navigate } from 'react-router-dom';
+import { getMoodSongs, searchSongs } from '../api/songs';
+import { useLibrary } from '../context/LibraryContext';
+import { MOODS } from '../data/moods';
+import SongGrid, { SongSkeletons } from '../components/SongGrid';
+import PlaylistModal from '../components/PlaylistModal';
+import Icon from '../components/Icons';
 import './Playlist.css';
 
-const moodMeta = {
-  happy:      { emoji: '🌟', gradient: 'linear-gradient(135deg, #FFD6A5, #FFAAA5)', label: 'Happy' },
-  sad:        { emoji: '🌧️', gradient: 'linear-gradient(135deg, #C9D6FF, #A8C0FF)', label: 'Sad' },
-  romantic:   { emoji: '🌹', gradient: 'linear-gradient(135deg, #FFB3C6, #FF8FAB)', label: 'Romantic' },
-  broken:     { emoji: '💔', gradient: 'linear-gradient(135deg, #E2CFEA, #C5A3D4)', label: 'Broken' },
-  focused:    { emoji: '🎯', gradient: 'linear-gradient(135deg, #B5EAD7, #85D6B8)', label: 'Focused' },
-  motivation: { emoji: '🔥', gradient: 'linear-gradient(135deg, #FFDAC1, #FFB347)', label: 'Motivation' },
+const shuffled = (arr) => {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
 };
 
-const Playlist = () => {
-  const { mood } = useParams();
+const Playlist = ({ custom = false }) => {
+  const params = useParams();
   const navigate = useNavigate();
-  const meta = moodMeta[mood] || moodMeta.happy;
+  const { customMoods, ready } = useLibrary();
+
+  const meta = useMemo(() => {
+    if (!custom) {
+      const m = MOODS.find(x => x.key === params.mood);
+      return m && { ...m, load: () => getMoodSongs(m.key), id: `m:${m.key}` };
+    }
+    const c = customMoods.find(x => x._id === params.id);
+    return c && {
+      emoji: c.emoji, label: c.name, color: '#e6b980', desc: 'Your mood',
+      load: () => searchSongs(c.query, { limit: 24, mood: c.name }), id: `c:${c._id}:${c.query}`,
+    };
+  }, [custom, params.mood, params.id, customMoods]);
 
   const [songs, setSongs] = useState([]);
-  const [likedSongs, setLikedSongs] = useState([]);
-  const [savedSongs, setSavedSongs] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [showModal, setShowModal] = useState(false);
-  const [songToAdd, setSongToAdd] = useState(null);
+  const [status, setStatus] = useState('loading'); // loading | ok | error
+  const [creating, setCreating] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const metaId = meta?.id;
 
   useEffect(() => {
-    const fetchData = async () => {
-      setLoading(true);
+    if (!meta) return undefined;
+    let live = true;
+    setStatus('loading');
+    meta.load()
+      .then((data) => { if (live) { setSongs(data); setStatus('ok'); } })
+      .catch(() => live && setStatus('error'));
+    return () => { live = false; };
+    // meta.load is recreated each render; metaId identifies the actual source
+  }, [metaId, attempt]);
 
-      try {
-        const songsRes = await axios.get(`/api/songs/mood/${mood}`);
-        setSongs(songsRes.data);
-      } catch (err) {
-        toast.error('Could not load playlist');
-      }
+  // tint the page's ambient glow with the mood colour
+  const color = meta?.color;
+  useEffect(() => {
+    if (!color) return undefined;
+    document.documentElement.style.setProperty('--orb', color);
+    return () => document.documentElement.style.removeProperty('--orb');
+  }, [color]);
 
-      try {
-        const userRes = await axios.get('/api/playlists');
-        setLikedSongs(userRes.data.likedSongs || []);
-        setSavedSongs(userRes.data.savedSongs || []);
-      } catch (err) {
-        // don't block the songs grid just because this failed
-        console.error('Could not load liked/saved songs:', err.response?.data || err.message);
-      }
+  const closeCreate = useCallback(() => setCreating(false), []);
 
-      setLoading(false);
-    };
-    fetchData();
-  }, [mood]);
-
-  const handleAddToPlaylist = (song) => {
-    setSongToAdd(song);
-    setShowModal(true);
-  };
+  if (!meta) {
+    // unknown built-in mood, or a custom mood that was deleted (wait for the library to load first)
+    return custom && !ready ? <div className="page"><SongSkeletons /></div> : <Navigate to="/mood" replace />;
+  }
 
   return (
-    <div className="playlist-page">
-      {/* Hero Banner */}
-      <div className="playlist-hero" style={{ background: meta.gradient }}>
-        <button className="back-btn" onClick={() => navigate('/mood')}>← Back</button>
-        <div className="hero-content">
-          <span className="hero-emoji">{meta.emoji}</span>
-          <h1>{meta.label} Playlist</h1>
-          <p>{songs.length} songs curated for your mood</p>
-        </div>
-        <button
-          className="create-playlist-btn btn-primary"
-          onClick={() => { setSongToAdd(null); setShowModal(true); }}
-        >
-          + Create Playlist
-        </button>
-      </div>
-
-      {/* Songs Grid */}
-      {loading ? (
-        <div className="playlist-loading">
-          <div className="loading-dots">
-            <span /><span /><span />
-          </div>
-          <p>Finding the perfect songs...</p>
-        </div>
-      ) : (
-        <div className="songs-section">
-          <div className="songs-grid">
-            {songs.map(song => (
-              <SongCard
-                key={song.id}
-                song={song}
-                likedSongs={likedSongs}
-                savedSongs={savedSongs}
-                onLike={setLikedSongs}
-                onSave={setSavedSongs}
-                onAddToPlaylist={handleAddToPlaylist}
-              />
-            ))}
+    <div className="page-wide">
+      <header className="pl-hero" style={{ '--mood': meta.color }}>
+        <button className="btn btn-ghost" onClick={() => navigate('/mood')}><Icon name="back" size={16} /> Moods</button>
+        <div className="pl-hero-body">
+          <span className="pl-emoji">{meta.emoji}</span>
+          <div>
+            <p className="eyebrow">{meta.desc}</p>
+            <h1>{meta.label}</h1>
+            <p className="pl-count">{status === 'ok' ? `${songs.length} songs` : 'Tuning in…'}</p>
           </div>
         </div>
-      )}
+        <div className="pl-actions">
+          <button className="btn btn-ghost" onClick={() => setSongs(s => shuffled(s))} disabled={status !== 'ok'}>
+            <Icon name="shuffle" size={16} /> Shuffle
+          </button>
+          <button className="btn btn-primary" onClick={() => setCreating(true)}>
+            <Icon name="plus" size={16} /> New playlist
+          </button>
+        </div>
+      </header>
 
-      {showModal && (
-        <CreatePlaylistModal
-          mood={mood}
-          songToAdd={songToAdd}
-          onClose={() => { setShowModal(false); setSongToAdd(null); }}
-          onCreated={() => {}}
-        />
-      )}
+      <section className="page">
+        {status === 'loading' && <SongSkeletons />}
+        {status === 'error' && (
+          <div className="empty">
+            <h3>Couldn’t load songs</h3>
+            <p>The music search didn’t answer. This is usually temporary.</p>
+            <button className="btn btn-primary" onClick={() => setAttempt(a => a + 1)}>Try again</button>
+          </div>
+        )}
+        {status === 'ok' && (songs.length
+          ? <SongGrid songs={songs} mood={meta.label.toLowerCase()} />
+          : <div className="empty"><h3>No songs found</h3><p>Try a different mood.</p></div>)}
+      </section>
+
+      {creating && <PlaylistModal mood={meta.label.toLowerCase()} onClose={closeCreate} />}
     </div>
   );
 };

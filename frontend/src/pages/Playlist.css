@@ -1,111 +1,32 @@
-.playlist-page {
-  min-height: 100vh;
+.pl-hero {
+  position: relative; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 20px;
+  min-height: 260px; --gutter: max(32px, calc((100% - 1160px) / 2 + 32px)); padding: 28px var(--gutter) 34px;
+  background:
+    radial-gradient(700px 320px at 85% -10%, color-mix(in srgb, var(--mood) 38%, transparent), transparent 70%),
+    linear-gradient(180deg, color-mix(in srgb, var(--mood) 12%, transparent), transparent);
+  border-bottom: 1px solid var(--line);
 }
+.pl-hero > .btn-ghost:first-child { position: absolute; top: 22px; left: var(--gutter); }
+.pl-hero-body { display: flex; align-items: center; gap: 22px; margin-top: 56px; }
+.pl-emoji { display: grid; place-items: center; width: 92px; height: 92px; border-radius: 24px; font-size: 46px; background: color-mix(in srgb, var(--mood) 22%, #1d0b14); border: 1px solid color-mix(in srgb, var(--mood) 40%, transparent); box-shadow: 0 14px 34px color-mix(in srgb, var(--mood) 25%, transparent); }
+.pl-hero h1 { font-size: clamp(32px, 5vw, 52px); }
+.pl-hero .eyebrow { color: color-mix(in srgb, var(--mood) 70%, #fff); margin-bottom: 6px; }
+.pl-count { color: var(--text-dim); font-size: 14px; margin-top: 6px; }
+.pl-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 
-.playlist-hero {
-  padding: 40px 40px 48px;
-  position: relative;
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  min-height: 220px;
-}
+/* search */
+.search-form { position: relative; display: flex; gap: 10px; margin-top: 22px; max-width: 640px; }
+.search-icon { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: var(--text-faint); pointer-events: none; }
+.search-input { padding-left: 46px; border-radius: 999px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.chip { padding: 6px 14px; border-radius: 999px; font-size: 13px; cursor: pointer; background: var(--surface); border: 1px solid var(--line); color: var(--text-dim); transition: background .2s, color .2s, border-color .2s; }
+.chip:hover { background: var(--surface-hi); color: var(--gold); border-color: var(--gold); }
 
-.back-btn {
-  position: absolute;
-  top: 24px;
-  left: 40px;
-  background: rgba(255,255,255,0.5);
-  border: none;
-  padding: 8px 18px;
-  border-radius: var(--radius-pill);
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--text-dark);
-  cursor: pointer;
-  transition: background 0.2s;
-  backdrop-filter: blur(8px);
-}
-
-.back-btn:hover {
-  background: rgba(255,255,255,0.75);
-}
-
-.hero-content {
-  flex: 1;
-}
-
-.hero-emoji {
-  font-size: 52px;
-  display: block;
-  margin-bottom: 12px;
-}
-
-.hero-content h1 {
-  font-size: 38px;
-  color: var(--text-dark);
-  margin-bottom: 8px;
-}
-
-.hero-content p {
-  font-size: 15px;
-  color: var(--text-mid);
-}
-
-.create-playlist-btn {
-  flex-shrink: 0;
-}
-
-.songs-section {
-  padding: 40px;
-  max-width: 1200px;
-  margin: 0 auto;
-}
-
-.songs-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 20px;
-}
-
-.playlist-loading {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 80px 20px;
-  gap: 16px;
-  color: var(--text-light);
-}
-
-.loading-dots {
-  display: flex;
-  gap: 8px;
-}
-
-.loading-dots span {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--rose);
-  animation: bounce 1.2s infinite ease-in-out;
-}
-
-.loading-dots span:nth-child(2) { animation-delay: 0.2s; }
-.loading-dots span:nth-child(3) { animation-delay: 0.4s; }
-
-@keyframes bounce {
-  0%, 80%, 100% { transform: scale(0.8); opacity: 0.5; }
-  40% { transform: scale(1.2); opacity: 1; }
-}
-
-@media (max-width: 768px) {
-  .playlist-hero {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 20px;
-    padding: 56px 24px 32px;
-  }
-  .songs-section { padding: 24px; }
-  .songs-grid { grid-template-columns: repeat(2, 1fr); }
+@media (max-width: 720px) {
+  .pl-hero { --gutter: 18px; padding: 22px 18px 26px; min-height: 0; }
+  .pl-hero > .btn-ghost:first-child { top: 16px; }
+  .pl-emoji { width: 68px; height: 68px; font-size: 34px; border-radius: 20px; }
+  .pl-hero-body { gap: 16px; }
+  .search-form { flex-wrap: wrap; } .search-form .btn { width: 100%; }
+  .songs-grid { grid-template-columns: repeat(2, 1fr); gap: 12px; }
 }

@@ -1,140 +1,40 @@
-# Velvets 🎵📚
+# Velvets
 
-A full-stack, mood-based music and book discovery app built with the MERN stack. Pick how you feel, and Velvets serves songs and books that match.
+A mood-based music and book discovery app on the MERN stack. No sign-up: open it, pick a mood, and the song plays inside the app.
 
-**Live demo:** https://velvets-ten.vercel.app
+## What it does
+- **Music:** 8 moods (Happy, Sad, Cherished, Broken, Focused, Party, Wedding, Motivation) plus custom moods you create. Search any song. Everything plays in a persistent bottom player that keeps going while you browse, with queue, next/previous and auto-advance.
+- **Library:** like, save, create playlists, add to existing playlists.
+- **Books:** 8 genres (Self-Help, Rom-Com, Thriller, Mystery, Sci-Fi, Fantasy, Biography, Bestsellers), ~90 books, each with "where to read" links (Goodreads, Google Books, Open Library, and Project Gutenberg for free public-domain titles).
 
-<!-- ADD SCREENSHOTS HERE (2-3 images: mood select, playlist/player, library). Example:
-![Mood select](./screenshots/mood-select.png)
--->
+## Stack
+React 18 + React Router 6 | Node 18 + Express | MongoDB (Mongoose) | YouTube IFrame Player API + YouTube Data API v3 (optional key)
 
----
-
-## Features
-
-### Music
-- 6 mood-based playlists: Happy, Sad, Cherished, Broken, Focused, Motivation
-- Full-song playback through YouTube
-- Mixed Bollywood and Hollywood catalog
-- Like and save songs, and create custom playlists
-- Personalized picks based on your likes and saves
-
-### Books
-- 4 categories: Self-Help, Sci-Fi, Thriller, Bestsellers
-- 60+ hand-curated books with ratings
-- Goodreads links for deeper reading
-- Like and save books, with recommendations based on your activity
-
-### Accounts
-- Sign up and log in with JWT authentication
-- Passwords hashed with bcrypt (bcryptjs)
-- Saved libraries, likes and playlists stored per user
-
----
-
-## Tech Stack
-
-| Layer | Technologies |
+## How MongoDB is used
+| Collection | Purpose |
 |---|---|
-| Frontend | React.js, React Router, Axios, React Toastify, CSS3 |
-| Backend | Node.js, Express.js |
-| Database | MongoDB (MongoDB Atlas) |
-| Auth | JSON Web Tokens, bcryptjs |
-| External API | YouTube Search API |
-| Deployment | Vercel |
+| `books` | The catalogue. Seeded idempotently from `backend/data` on boot (`npm run seed` to do it manually). Text index on title/author. |
+| `profiles` | One anonymous profile per browser: likes, saves, playlists, custom moods, saved books. Embedded sub-documents; atomic `$push/$pull/$addToSet` updates. TTL index deletes profiles untouched for 180 days. |
+| `searchcaches` | Durable copy of YouTube search results (TTL 7 days) so a restarted server answers instantly. |
 
----
+## Design decisions
+- **No authentication.** Nothing here is private or shared, so accounts only add a slow login. Each browser generates a random UUID (`X-Device-Id`) that keys its profile. Trade-offs: the UUID acts as a bearer secret (122 random bits, unguessable, but anyone who obtains it can see that library); clearing site data loses access to the library; no cross-device sync. If sync mattered, add OAuth and link profiles to accounts.
+- **Speed.** Two-level stale-while-revalidate cache (memory then MongoDB): fresh = instant, stale = instant plus background refresh, miss = one shared upstream call. Cache is warmed at boot. The client caches too and prefetches on hover; routes are code-split; the library renders from a local snapshot immediately, then MongoDB takes over; writes are optimistic with rollback.
+- **Resilience.** Official YouTube API (with a key) falls back to a scraper, then to stale cache. The API starts serving music before MongoDB connects and degrades to 503 for library/books only.
+- **Security.** Request bodies are whitelisted and length-clamped; per-IP rate limit; CORS allow-list; no cookies, so no CSRF surface.
 
-## Project Structure
-
-```
-velvets/
-├── frontend/                # React application
-│   └── src/
-│       ├── pages/           # MoodSelect, Playlist, Library, BookSelect, BookPlaylist
-│       ├── components/      # SongCard, BookCard, PlayerModal, Navbar
-│       └── context/         # Authentication context
-└── backend/                 # Express server
-    ├── routes/              # Auth, Songs, Books, Playlists
-    ├── models/              # User, Book schemas
-    └── middleware/          # JWT authentication
-```
-
----
-
-## How It Works
-
-- **Mood to content:** the mood you choose maps to a curated playlist (songs) or category (books).
-- **Recommendations:** likes and saves are stored on your user profile and used to personalize the picks you see.
-- **Auth flow:** on login the server issues a JWT; a middleware verifies it on protected routes, and an auth context on the frontend keeps the session.
-- **Playback:** songs are matched to YouTube videos and played in an in-app player modal.
-
-<!-- OPTIONAL BUT STRONG: add 2-3 bullets under "Design Decisions" about real choices you made
-(for example, how recommendations are scored, or how you handled a YouTube API limit). -->
-
----
-
-## Getting Started
-
-### Prerequisites
-- Node.js v14 or later
-- A MongoDB Atlas account (or a local MongoDB instance)
-- A YouTube Data API key
-
-### Installation
-
+## Run locally
 ```bash
-# 1. Clone the repository
-git clone https://github.com/<your-username>/velvets.git
-cd velvets
-
-# 2. Backend
-cd backend
-npm install
+cd backend && npm install && cp .env.example .env   # set MONGO_URI
+npm run dev                                          # :5000
+cd frontend && npm install && npm start              # :3000 (proxies /api)
 ```
+Deploy: frontend on Vercel (put your API host in `frontend/vercel.json`), backend on any Node host, database on MongoDB Atlas.
 
-Create `backend/.env`:
+## Known limitations
+- Library is per-browser identity; no cross-device sync
+- Book covers for newer genres come from Open Library lookups at runtime; missing ones show a typographic placeholder
+- The scraper fallback can break if YouTube changes; an API key is recommended
+- No automated tests yet (priority: route tests with mongodb-memory-server)
 
-```env
-MONGO_URI=your_mongodb_connection_string
-JWT_SECRET=your_long_random_secret
-YOUTUBE_API_KEY=your_youtube_api_key
-```
-
-```bash
-npm run dev
-```
-
-```bash
-# 3. Frontend (in a new terminal)
-cd frontend
-npm install
-npm start
-```
-
-The frontend runs on `http://localhost:3000`. Check your backend port and make sure the frontend's API base URL points to it.
-
----
-
-## Roadmap
-
-- [ ] Smarter recommendation scoring
-- [ ] Collaborative playlists and social sharing
-- [ ] Android app
-
----
-
-## Author
-
-**Ayushi Dhiman**
-[LinkedIn](https://linkedin.com/in/<your-handle>) · [GitHub](https://github.com/<your-username>)
-
----
-
-## License
-
-Released under the MIT License.
-
----
-
-**Built with 💛 by Ayushi**
+Author: Ayushi Dhiman | MIT
