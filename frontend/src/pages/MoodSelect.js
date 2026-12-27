@@ -1,46 +1,61 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
-import AIPicks from '../components/AIPicks';
-import './MoodSelect.css';
-
-const moods = [
-  { key: 'happy',      emoji: '🌟', label: 'Happy',      desc: 'Bright & feel-good vibes',   color: '#FFD6A5' },
-  { key: 'sad',        emoji: '🌧️', label: 'Sad',        desc: 'Let it all out, it\'s okay',  color: '#C9D6FF' },
-  { key: 'cherished',   emoji: '🌹', label: 'cherished',   desc: 'Soft love & tender moments',  color: '#FFB3C6' },
-  { key: 'broken',     emoji: '💔', label: 'Broken',     desc: 'Healing one song at a time',  color: '#E2CFEA' },
-  { key: 'focused',    emoji: '🎯', label: 'Focused',    desc: 'Deep work & clear mind',      color: '#B5EAD7' },
-  { key: 'motivation', emoji: '🔥', label: 'Motivation', desc: 'Rise up & conquer the day',   color: '#FFDAC1' },
-];
+import { useLibrary } from '../context/LibraryContext';
+import { prefetch, moodUrl, searchUrl } from '../api/songs';
+import { MOODS } from '../data/moods';
+import Picks from '../components/Picks';
+import MoodModal from '../components/MoodModal';
+import Icon from '../components/Icons';
+import './Mood.css';
 
 const MoodSelect = () => {
-  const { user } = useAuth();
+  const { customMoods, removeMood } = useLibrary();
   const navigate = useNavigate();
+  const [adding, setAdding] = useState(false);
 
   return (
-    <div className="mood-page">
-      <div className="mood-hero">
-        <h1>How are you feeling,<br /><span>{user?.name?.split(' ')[0]}?</span></h1>
-        <p>Pick your mood and let Velvets curate the perfect playlist for you ✨</p>
-      </div>
+    <div className="page">
+      <header className="hero">
+        <p className="eyebrow">{new Date().getHours() < 12 ? 'Good morning' : new Date().getHours() < 18 ? 'Good afternoon' : 'Good evening'}</p>
+        <h1>How are you <em>feeling</em> today?</h1>
+        <p className="hero-sub">No sign-up. Pick a mood and the music starts.</p>
+      </header>
 
       <div className="mood-grid">
-        {moods.map(mood => (
-          <button
-            key={mood.key}
-            className="mood-card"
-            style={{ '--mood-color': mood.color }}
-            onClick={() => navigate(`/playlist/${mood.key}`)}
-          >
-            <span className="mood-emoji">{mood.emoji}</span>
-            <h3>{mood.label}</h3>
-            <p>{mood.desc}</p>
-            <div className="mood-arrow">→</div>
+        {MOODS.map(m => (
+          <button key={m.key} className="mood-card" style={{ '--mood': m.color }}
+            onClick={() => navigate(`/playlist/${m.key}`)}
+            onMouseEnter={() => prefetch(moodUrl(m.key))} onFocus={() => prefetch(moodUrl(m.key))}>
+            <span className="mood-emoji">{m.emoji}</span>
+            <span className="mood-name">{m.label}</span>
+            <span className="mood-desc">{m.desc}</span>
           </button>
         ))}
+
+        {customMoods.map(m => (
+          <div key={m._id} className="mood-card-wrap">
+            <button className="mood-card custom" style={{ '--mood': '#e6b980' }}
+              onClick={() => navigate(`/mood/custom/${m._id}`)}
+              onMouseEnter={() => prefetch(searchUrl(m.query, { limit: 24, mood: m.name }))}>
+              <span className="mood-emoji">{m.emoji}</span>
+              <span className="mood-name">{m.name}</span>
+              <span className="mood-desc">Your mood</span>
+            </button>
+            <button className="icon-btn mood-remove" onClick={() => removeMood(m._id)} aria-label={`Remove ${m.name}`} title="Remove mood">
+              <Icon name="close" size={14} />
+            </button>
+          </div>
+        ))}
+
+        <button className="mood-card add-mood" onClick={() => setAdding(true)}>
+          <span className="add-circle"><Icon name="plus" size={22} /></span>
+          <span className="mood-name">Add a mood</span>
+          <span className="mood-desc">Rainy night drive? Gym phonk?</span>
+        </button>
       </div>
 
-      <AIPicks />
+      <Picks />
+      {adding && <MoodModal onClose={() => setAdding(false)} />}
     </div>
   );
 };

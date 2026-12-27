@@ -1,40 +1,33 @@
-﻿import React from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import React from 'react';
+import { NavLink } from 'react-router-dom';
+import Logo from './Logo';
 import './Navbar.css';
 
+const links = [
+  { to: '/mood', label: 'Moods' },
+  { to: '/books', label: 'Books' },
+  { to: '/search', label: 'Search' },
+  { to: '/library', label: 'Library' },
+];
+
 const Navbar = () => {
-  const { user, logout } = useAuth();
-  const navigate = useNavigate();
-  const location = useLocation();
-
-  const handleLogout = () => {
-    logout();
-    navigate('/login');
-  };
-
   return (
-    <nav className="navbar">
-      <div className="navbar-brand">
-        <span className="brand-icon">♫</span>
-        <span className="brand-name">Velvets</span>
-      </div>
-      <div className="navbar-links">
-  <Link to="/mood" className={location.pathname === '/mood' ? 'nav-link active' : 'nav-link'}>
-    Moods
-  </Link>
-  <Link to="/books" className={location.pathname.includes('/books') ? 'nav-link active' : 'nav-link'}>
-    Books
-  </Link>
-  <Link to="/search" className={location.pathname === '/search' ? 'nav-link active' : 'nav-link'}>Search</Link>
-  <Link to="/library" className={location.pathname === '/library' ? 'nav-link active' : 'nav-link'}>
-    My Library
-  </Link>
-</div>
-    </nav>
+    <header className="navbar glass">
+      <NavLink to="/" className="brand" aria-label="Velvets home">
+        <Logo size={30} text />
+      </NavLink>
+
+      <nav className="nav-links" aria-label="Main">
+        {links.map(l => (
+          <NavLink key={l.to} to={l.to} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+            {l.label}
+          </NavLink>
+        ))}
+      </nav>
+
+      <span className="nav-spacer" aria-hidden="true" />
+    </header>
   );
 };
 
 export default Navbar;
-
-

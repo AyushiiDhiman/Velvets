@@ -1,78 +1,51 @@
-import React, { useState } from 'react';
-import axios from 'axios';
-import { toast } from 'react-toastify';
-import PlayerModal from './PlayerModal';
+import React, { useState, memo } from 'react';
+import { usePlayer } from '../context/PlayerContext';
+import Icon from './Icons';
+import { useLibrary } from '../context/LibraryContext';
 import './SongCard.css';
 
-const SongCard = ({ song, likedSongs = [], savedSongs = [], onLike, onSave, onAddToPlaylist }) => {
+const SongCard = ({ song, queue, onAddToPlaylist, index = 0 }) => {
+  const { likedSet, savedSet, toggleLike, toggleSave } = useLibrary();
   const [imgError, setImgError] = useState(false);
-  const [showPlayer, setShowPlayer] = useState(false);
-
-  const isLiked = likedSongs.includes(song.id);
-  const isSaved = savedSongs.some(s => s.id === song.id);
-
-  const handleLike = async () => {
-    try {
-      const { data } = await axios.post('/api/playlists/like', { songId: song.id });
-      onLike && onLike(data.likedSongs);
-      toast.success(data.likedSongs.includes(song.id) ? '❤️ Liked!' : '💔 Unliked');
-    } catch (err) {
-      console.error('Like error:', err.response?.status, err.response?.data || err.message);
-      toast.error('Please log in to like songs');
-    }
-  };
-
-  const handleSave = async () => {
-    try {
-      const { data } = await axios.post('/api/playlists/save', { song });
-      onSave && onSave(data.savedSongs);
-      toast.success(data.savedSongs.some(s => s.id === song.id) ? '📌 Saved!' : 'Removed from saved');
-    } catch (err) {
-      console.error('Save error:', err.response?.status, err.response?.data || err.message);
-      toast.error('Please log in to save songs');
-    }
-  };
+  const { play, song: current } = usePlayer();
+  const isCurrent = current?.id === song.id;
+  const liked = likedSet.has(song.id);
+  const saved = savedSet.has(song.id);
 
   return (
     <>
-      <div className="song-card card">
-        <div className="song-cover">
+      <article className={`song-card card ${isCurrent ? 'now' : ''}`} style={{ '--i': Math.min(index, 12) }}>
+        <button className="song-cover" onClick={() => play(song, queue)} aria-label={`Play ${song.title}`}>
           {!imgError ? (
-            <img src={song.cover} alt={song.title} onError={() => setImgError(true)} />
+            <img src={song.cover} alt="" loading="lazy" decoding="async" onError={() => setImgError(true)} />
           ) : (
-            <div className="song-cover-placeholder">🎵</div>
+            <span className="song-cover-fallback"><Icon name="note" size={34} /></span>
           )}
-          <div className="song-overlay" onClick={() => setShowPlayer(true)}>
-            <button className="play-btn">▶</button>
-          </div>
-        </div>
+          <span className="play-chip"><Icon name={isCurrent ? 'note' : 'play'} size={20} /></span>
+          {song.duration && <span className="duration-chip">{song.duration}</span>}
+        </button>
 
         <div className="song-info">
-          <div className="song-meta">
-            <h4 className="song-title">{song.title}</h4>
-            <p className="song-artist">{song.artist}</p>
-          </div>
-          <span className="song-duration">{song.duration}</span>
+          <h3 className="song-title" title={song.title}>{song.title}</h3>
+          <p className="song-artist" title={song.artist}>{song.artist}</p>
         </div>
 
         <div className="song-actions">
-          <button className={`action-btn ${isLiked ? 'active' : ''}`} onClick={handleLike} title="Like">
-            {isLiked ? '❤️' : '🤍'}
+          <button className={`icon-btn ${liked ? 'on on-like' : ''}`} onClick={() => toggleLike(song)}
+            aria-pressed={liked} aria-label={liked ? 'Unlike' : 'Like'} title={liked ? 'Unlike' : 'Like'}>
+            <Icon name="heart" filled={liked} />
           </button>
-          <button className={`action-btn ${isSaved ? 'active' : ''}`} onClick={handleSave} title="Save">
-            {isSaved ? '🔖' : '📌'}
+          <button className={`icon-btn ${saved ? 'on' : ''}`} onClick={() => toggleSave(song)}
+            aria-pressed={saved} aria-label={saved ? 'Remove from saved' : 'Save'} title={saved ? 'Remove from saved' : 'Save'}>
+            <Icon name="bookmark" filled={saved} />
           </button>
-          <button className="action-btn" onClick={() => onAddToPlaylist && onAddToPlaylist(song)} title="Add to playlist">
-            ➕
+          <button className="icon-btn" onClick={() => onAddToPlaylist(song)} aria-label="Add to playlist" title="Add to playlist">
+            <Icon name="plus" />
           </button>
         </div>
-      </div>
-
-      {showPlayer && (
-        <PlayerModal song={song} onClose={() => setShowPlayer(false)} />
-      )}
+      </article>
     </>
   );
 };
 
-export default SongCard;
+export default memo(SongCard);
